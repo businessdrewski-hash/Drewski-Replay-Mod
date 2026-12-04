@@ -189,6 +189,25 @@ BAR_fnc_hook = {
 // Attach on every machine, execute only at the owner: ownership can migrate without re-hooking.
 // EntityCreated passes the created object directly (not an argument array).
 addMissionEventHandler ["EntityCreated", { _this call BAR_fnc_hook; }];
+
+// ace advanced throwing replay fix 
+if  (BAR_recordShots && {!isNil "CBA_fnc_addEventHandler"}) then {
+    // pin pull event 
+    ["ace_advanced_throwing_throwFiredXEH", { 
+        (_this select 6) setVariable ["BAR_throwArgs", _this];
+    }] call CBA_fnc_addEventHandler;
+
+    // pin release event 
+    ["ace_throwableThrown", {
+        params ["", "_projectile"];
+        if (isNull _projectile) exitWith {};
+        private _args = _projectile getVariable ["BAR_throwArgs", []];
+        if (count _args > 0) then {
+            _args call BAR_fnc_fired;
+        };      
+    }] call CBA_fnc_addEventHandler;
+};
+
 // Reconciliation catches entities created before this script and JIP.
 [] spawn {
     while {true} do {
