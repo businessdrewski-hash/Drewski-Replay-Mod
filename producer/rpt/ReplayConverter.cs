@@ -176,30 +176,39 @@ public sealed class ReplayConverter {
             string tag=Key(r[0]);
             if(tag=="session"){Open(r,seq,output);continue;}
             if(current==null)continue;
-            r=current.Wire.Decode(r,seq.ToString(CultureInfo.InvariantCulture)+":"+rowIndex.ToString(CultureInfo.InvariantCulture));
-            tag=Key(r[0]);
-            if(tag=="entity"){r[5]=Text(r[5]);r[6]=Text(r[6]);}
-            else if(tag=="missionObject"){if(r.Length!=8){malformed++;continue;}r[1]=Text(r[1]);r[2]=Text(r[2]);}
-            else if(tag=="p"){
-                bool valid=r.Length==10;for(int i=1;valid && i<r.Length;i++)valid=Finite(r[i]);
-                if(!valid){malformed++;continue;}
-                string id=Key(r[2]);object[] previous;
-                current.Positions.TryGetValue(id,out previous);current.Positions[id]=(object[])r.Clone();
-                if(previous!=null && Num(r[1])>=Num(previous[1]) && Math.Floor(Num(r[1])/30000)==Math.Floor(Num(previous[1])/30000)){
-                    Write(new object[]{"d",r[2],Num(r[1])-Num(previous[1]),Num(r[3])-Num(previous[3]),Num(r[4])-Num(previous[4]),Num(r[5])-Num(previous[5]),Num(r[6])-Num(previous[6]),r[7],r[8],r[9]});continue;
+            // if a row parses but is damaged the conversion gets nuked, so put it in a try catch 
+                try
+                {
+                    r=current.Wire.Decode(r,seq.ToString(CultureInfo.InvariantCulture)+":"+rowIndex.ToString(CultureInfo.InvariantCulture));
+                    tag=Key(r[0]);
+                    if(tag=="entity"){r[5]=Text(r[5]);r[6]=Text(r[6]);}
+                    else if(tag=="missionObject"){if(r.Length!=8){malformed++;continue;}r[1]=Text(r[1]);r[2]=Text(r[2]);}
+                    else if(tag=="p"){
+                        bool valid=r.Length==10;for(int i=1;valid && i<r.Length;i++)valid=Finite(r[i]);
+                        if(!valid){malformed++;continue;}
+                        string id=Key(r[2]);object[] previous;
+                        current.Positions.TryGetValue(id,out previous);current.Positions[id]=(object[])r.Clone();
+                        if(previous!=null && Num(r[1])>=Num(previous[1]) && Math.Floor(Num(r[1])/30000)==Math.Floor(Num(previous[1])/30000)){
+                            Write(new object[]{"d",r[2],Num(r[1])-Num(previous[1]),Num(r[3])-Num(previous[3]),Num(r[4])-Num(previous[4]),Num(r[5])-Num(previous[5]),Num(r[6])-Num(previous[6]),r[7],r[8],r[9]});continue;
+                        }
+                    }else if(tag=="stats")current.Dropped=Math.Max(current.Dropped,Int(r[2]));
+                    else if(tag=="ownerLoss"){
+                        string id=Key(r[2]);long old;current.OwnerLoss.TryGetValue(id,out old);current.OwnerLoss[id]=Math.Max(old,Int(r[3]));
+                    }else if(tag=="terrain"){
+                        long resolution=Int(r[1]);current.HeightCount=resolution>=2 && resolution<=1025?(int)(resolution*resolution):0;
+                        current.Heights.Clear();current.TerrainDone=false;
+                    }else if(tag=="height" && r[2] is object[]){
+                        var a=(object[])r[2];long offset=Int(r[1]);
+                        for(int i=0;i<a.Length;i++){long index=offset+i;if(index>=0 && index<current.HeightCount && Finite(a[i]))current.Heights.Add((int)index);}
+                    }else if(tag=="terrainEnd")current.TerrainDone=true;
+                    else if(tag=="end"){current.Dropped=Math.Max(current.Dropped,Int(r[2]));Write(r);Close(true);continue;}
+                    Write(r);
                 }
-            }else if(tag=="stats")current.Dropped=Math.Max(current.Dropped,Int(r[2]));
-            else if(tag=="ownerLoss"){
-                string id=Key(r[2]);long old;current.OwnerLoss.TryGetValue(id,out old);current.OwnerLoss[id]=Math.Max(old,Int(r[3]));
-            }else if(tag=="terrain"){
-                long resolution=Int(r[1]);current.HeightCount=resolution>=2 && resolution<=1025?(int)(resolution*resolution):0;
-                current.Heights.Clear();current.TerrainDone=false;
-            }else if(tag=="height" && r[2] is object[]){
-                var a=(object[])r[2];long offset=Int(r[1]);
-                for(int i=0;i<a.Length;i++){long index=offset+i;if(index>=0 && index<current.HeightCount && Finite(a[i]))current.Heights.Add((int)index);}
-            }else if(tag=="terrainEnd")current.TerrainDone=true;
-            else if(tag=="end"){current.Dropped=Math.Max(current.Dropped,Int(r[2]));Write(r);Close(true);continue;}
-            Write(r);
+                catch(FormatException){malformed++;}
+                catch(InvalidCastException){malformed++;}
+                catch(IndexOutOfRangeException){malformed++;}
+                catch(OverflowException){malformed++;}
+                catch(ArgumentException){malformed++;}
         }
     }
     private void Run(string input,string output){
