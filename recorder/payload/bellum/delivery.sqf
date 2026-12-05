@@ -103,6 +103,17 @@ if (isServer) then {
         while {((_seen getOrDefault [_base+1,[0]]) select 0)==1} do {_base=_base+1; _seen deleteAt _base;};
         _p set [0,_base]; _p set [2,true];
     };
+
+    // mark a packet as done with 0 rows so the ack can just skip it
+    BAR_fnc_txSkip={
+        params ["_who","_instance","_seq"];
+        if (_who<0) exitWith {}; // headless client still waiting, let it retry
+        private _p=BAR_deliveryPeers get str [_who,_instance];
+        private _seen=_p select 1;
+        _seen set [_seq,[0,0]]; // add it as pending w/ 0 rows
+        [_who,_instance,_seq] call BAR_fnc_txCommit; // marks it done, moves the base, flags the ack
+    };
+
     BAR_fnc_deliveryFlushAck={
         if (diag_tickTime>=BAR_hcNext) then {
             BAR_hcNext=diag_tickTime+1;
@@ -121,6 +132,8 @@ if (isServer) then {
             };
         } forEach BAR_deliveryPeers;
     };
+
+    // ? Drew please make your code more readable :heart:
     BAR_fnc_receiveDelivery={
         params ["_packet","_who"];
         if (!BAR_running || {!(_packet isEqualType [])} || {count _packet!=7}) exitWith {["badEnvelope",1,[_who]] call BAR_fnc_deliveryNote;};
@@ -137,7 +150,10 @@ if (isServer) then {
         if (count _prior>0) exitWith {_p set [2,true]; ["duplicatePendingOrDone",1,[_who,_seq]] call BAR_fnc_deliveryNote;};
         if (_seq>(_p select 0)+BAR_txWindow) exitWith {["windowDeferred",1,[_who,_seq,_p select 0]] call BAR_fnc_deliveryNote;};
         private _lease=BAR_deliveryLeases getOrDefault [str [_id,_epoch],[]];
-        if (count _lease==0 || {(_lease select 0)!=_who}) exitWith {["unauthorizedLease",count _packed,[_who,_id,_epoch,_seq]] call BAR_fnc_deliveryNote;};
+        if (count _lease==0 || {(_lease select 0)!=_who}) exitWith {
+            ["unauthorizedLease",count _packed,[_who,_id,_epoch,_seq]] call BAR_fnc_deliveryNote;
+            [_who,_instance,_seq] call BAR_fnc_txSkip; // no matching lease here and retrying wont make one so we need to skip 
+        };
         private _rows=[]; private _reason=""; private _now=call BAR_fnc_ms; private _ageMin=1e12; private _ageMax=-1e12; private _chars=0;
         {
             if (_reason=="") then {
@@ -182,7 +198,13 @@ if (isServer) then {
             {if (count _x!=9 || {!((_x select [0,6]) isEqualTo (_first select [0,6]))} || {(_x select 6)!=_forEachIndex} || {(_x select 7)!=count _rows}) then {_reason="mixedRevision";};} forEach _rows;
         };
         if (_chars>65536) then {_reason="stateSize";};
-        if (_reason!="") exitWith {[_reason,count _packed,[_who,_id,_seq,_ageMin,_ageMax]] call BAR_fnc_deliveryNote;};
+        // this code is so unreadable drew what da hell
+        // anyways no matter how much you send a shitty packet its still shitty so we must skip it my boy
+        if (_reason!="") exitWith {
+            [_reason,count _packed,[_who,_id,_seq,_ageMin,_ageMax]] call BAR_fnc_deliveryNote;
+            if (_reason!="futureDeferred") then {[_who,_instance,_seq] call BAR_fnc_txSkip;}; // but we retry futureDeferred so it passes when the serverCommand clock catches up
+        };
+
         if (_ageMax>10000 || {_ageMin< -1000}) then {["delayedOrClockOffsetAccepted",count _rows,[_who,_id,_seq,_ageMin,_ageMax]] call BAR_fnc_deliveryNote;};
         private _write=[];
         {if ((_x select 0)=="loss") then {_write pushBack ["ownerLoss",_x select 1,_who,_x select 3];} else {_write pushBack _x;};} forEach _rows;
@@ -200,8 +222,13 @@ if (isServer) then {
         if (!BAR_accepting && {BAR_txRows==0}) exitWith {};
         private _start=diag_tickTime; private _sent=0;
         {
-            if ((diag_tickTime-_start)*1000>2 || {_sent>=16}) exitWith {};
+            if ((diag_tickTime-_start)*1000>2 || {_sent>=16}) exitWith {};  
             _x params ["_seq","_id","_epoch","_rows","_n","_last","_tries"];
+            // the server can get stuck if a packet is lost on the headless? client, so we keep retrying if it fails
+            //add a 30s timeout if a packet hangs, i hate this fucking language so were just gonna send a fake one  :P
+            if (_epoch<0 && {diag_tickTime-(_x select 7)>30}) then {
+                _epoch=999999; _x set [2,_epoch]; ["leaseTimeout",_n,[_seq,_tries]] call BAR_fnc_deliveryNote;
+            };
             if (_epoch<0) then {
                 private _lease=(_x select 8) getVariable ["BAR_deliveryLease",[]];
                 if (count _lease==3 && {(_lease select 0)==_id} && {(_lease select 2)==clientOwner}) then {_epoch=_lease select 1; _x set [2,_epoch];};
