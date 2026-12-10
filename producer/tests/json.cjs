@@ -28,7 +28,14 @@ const typed = [
     {json:'null', type:'null', written:'null'},
     {json:'"a\\"b"', type:'String', written:'"a\\"b"'},
     {json:'"line\\nbreak"', type:'String', written:'"line\\nbreak"'},
-    {json:'"\\u00e9\\u00c4"', type:'String', written:'"\\u00e9\\u00c4"'}
+    {json:'"\\u00e9\\u00c4"', type:'String', written:'"\\u00e9\\u00c4"'},
+    // A decimal keeps its scale, so a trailing zero survives the round trip.
+    {json:'1.50', type:'Decimal', written:'1.50'},
+    // The live path for a missing FirstMs or LastMs on a replay record.
+    {json:'{"FirstMs":null,"LastMs":null}', type:'Dictionary`2', written:'{"FirstMs":null,"LastMs":null}'},
+    // Raw non-ASCII is accepted on read and escaped on write.
+    {json:'"\u00e9"', type:'String', written:'"\\u00e9"'},
+    {json:'"\\ud83d\\ude00"', type:'String', written:'"\\ud83d\\ude00"'}
 ];
 const errors = [
     {json:'['.repeat(65)+']'.repeat(65), thrown:'FormatException'},
