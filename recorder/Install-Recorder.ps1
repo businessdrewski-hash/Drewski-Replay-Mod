@@ -23,13 +23,13 @@ if (!(Test-Path -LiteralPath $missionFile -PathType Leaf)) { throw 'This folder 
 function Assert-RegularPath([string]$Path, [string]$Boundary) {
     $pathName = [IO.Path]::GetFullPath($Path)
     $limit = [IO.Path]::GetFullPath($Boundary).TrimEnd('\','/')
-    if (![String]::Equals($pathName,$limit,[StringComparison]::Ordinal) -and !$pathName.StartsWith($limit + [IO.Path]::DirectorySeparatorChar, [StringComparison]::Ordinal)) { throw "Path leaves the selected directory: $Path" }
+    if (![String]::Equals($pathName,$limit,$nameComparison) -and !$pathName.StartsWith($limit + [IO.Path]::DirectorySeparatorChar, $nameComparison)) { throw "Path leaves the selected directory: $Path" }
     while ($true) {
         if (Test-Path -LiteralPath $pathName) {
             $part = Get-Item -LiteralPath $pathName -Force
             if ($part.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Use a regular mission directory. This path redirects elsewhere: $pathName" }
         }
-        if ([String]::Equals($pathName,$limit,[StringComparison]::Ordinal)) { break }
+        if ([String]::Equals($pathName,$limit,$nameComparison)) { break }
         $pathName = [IO.Path]::GetDirectoryName($pathName)
     }
 }
