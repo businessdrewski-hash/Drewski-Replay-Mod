@@ -80,7 +80,16 @@ namespace Bellum.Cli {
         }
 
         static int PackCommand(string[] args,string mode) {
-            throw new CliException(Usage,"The "+mode+" verb is not available in this build.");
+            string node=null;
+            var positional=new System.Collections.Generic.List<string>();
+            for (int i=1;i<args.Length;i++) {
+                string name=Name(args[i]);
+                if (name=="--node") node=Value(args,ref i,name);
+                else if (name.Length>0 && name[0]=='-') throw new CliException(Usage,"Unknown option for "+mode+": "+name);
+                else positional.Add(args[i]);
+            }
+            if (positional.Count!=2) throw new CliException(Usage,mode+" needs a source and a destination.");
+            return Packer.Run(mode,positional[0],positional[1],node);
         }
 
         // Accepts "--name value" and "--name=value".
