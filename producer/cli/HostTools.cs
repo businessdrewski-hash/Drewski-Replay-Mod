@@ -51,9 +51,11 @@ namespace Bellum.Cli {
         }
 
         static string LocateNode() {
-            string bundled=Path.GetFullPath(Path.Combine(ToolDirectory(),"..","runtime","node.exe"));
-            if (File.Exists(bundled)) return bundled;
+            // The Windows release ships node.exe under runtime; a Linux bundle
+            // ships node there under its own name.
             string name=OperatingSystem.IsWindows() ? "node.exe" : "node";
+            string bundled=Path.GetFullPath(Path.Combine(ToolDirectory(),"..","runtime",name));
+            if (File.Exists(bundled)) return bundled;
             string path=Environment.GetEnvironmentVariable("PATH");
             if (path==null) return null;
             foreach (string directory in path.Split(Path.PathSeparator)) {
