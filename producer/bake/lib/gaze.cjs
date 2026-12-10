@@ -1,6 +1,6 @@
-const fs=require('node:fs'),path=require('node:path'),C=require('./pose-codec.cjs'),{pbo}=require('./formats.cjs');
+const C=require('./pose-codec.cjs'),{pbo}=require('./formats.cjs');
 const config=require('./motion-config.json');
-const game=path.join(process.env.BELLUM_POSE_GAME,'Addons','anims_f_data.pbo');
+const game=require('./game-data.cjs').animationsFile(process.env.BELLUM_POSE_GAME);
 const archive=pbo(game).files,cache=new Map();
 function clip(name){
  if(cache.has(name))return cache.get(name);
