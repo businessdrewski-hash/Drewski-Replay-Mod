@@ -10,6 +10,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Build desktop tool
         shell: powershell
         run: .\Build.ps1
@@ -38,6 +41,9 @@ jobs:
             shell: pwsh
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Decode the shared fixture
         shell: ${{ matrix.shell }}
         run: |
@@ -58,6 +64,9 @@ jobs:
             binary: producer/cli/bin/Release/net10.0/drewski-replay
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -97,6 +106,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: JSON reader and writer contract
         run: node producer/tests/json.cjs --engine pwsh
       - name: Game data folder resolution
@@ -111,6 +123,9 @@ jobs:
           - os: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Packer parity
         run: node scripts/tests/mission-files.cjs
       - name: Recorder installer on a case-sensitive filesystem
