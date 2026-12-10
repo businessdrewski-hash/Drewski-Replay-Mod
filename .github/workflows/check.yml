@@ -93,6 +93,14 @@ jobs:
           node producer/tests/decode.cjs --fixture-only --fixture "$RUNNER_TEMP/fixture.rpt"
           env -i HOME="$HOME" "$binary" --version
           env -i HOME="$HOME" "$binary" decode --input "$RUNNER_TEMP/fixture.rpt" --output "$RUNNER_TEMP/published"
+  producer-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: JSON reader and writer contract
+        run: node producer/tests/json.cjs --engine pwsh
+      - name: Game data folder resolution
+        run: node producer/tests/game-data.cjs
   packer:
     runs-on: ${{ matrix.os }}
     strategy:
