@@ -10,7 +10,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Diagnostics;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
 namespace Bellum {
 public sealed partial class MissionExporter {
     public bool RecoverDamagedRows;
@@ -22,7 +21,6 @@ public sealed partial class MissionExporter {
     public Task Work;
     public readonly Stopwatch Clock=new Stopwatch();
     const int Interval=15000, PageSize=256, MaxTime=604800000, MaxBucketRows=250000;
-    readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=1048576,RecursionLimit=64};
     readonly Dictionary<int,StreamWriter> writers=new Dictionary<int,StreamWriter>();
     readonly Dictionary<int,object[]> previous=new Dictionary<int,object[]>();
     readonly HashSet<int> rich=new HashSet<int>();
@@ -124,14 +122,14 @@ public sealed partial class MissionExporter {
             if(writers.Count>=8){int first=writers.Keys.First();writers[first].Dispose();writers.Remove(first);}
             writer=new StreamWriter(Path.Combine(spool,b+".jsonl"),true,new UTF8Encoding(false),65536);writers.Add(b,writer);
         }
-        writer.WriteLine(json.Serialize(new object[]{order++,row}));
+        writer.WriteLine(FastReplayJson.Write(new object[]{order++,row}));
     }
     // Exact, bounded state interning. No quantization or dropped state events.
     readonly Dictionary<string,int> stateIntern=new Dictionary<string,int>(StringComparer.Ordinal);
     readonly Queue<string> stateInternOrder=new Queue<string>();
     long stateInternChars,stateInternHits;
     int StoreState(object value){
-        string key=json.Serialize(value); int known;
+        string key=FastReplayJson.Write(value); int known;
         if(stateIntern.TryGetValue(key,out known)){stateInternHits++;return known;}
         int id=stateCount++;page.Add(value);if(page.Count==PageSize)FlushPage();
         stateIntern.Add(key,id);stateInternOrder.Enqueue(key);stateInternChars+=key.Length;
@@ -148,14 +146,14 @@ public sealed partial class MissionExporter {
             var names=pair!=null && pair.Length==2 ? pair[0] as object[] : null;
             var values=pair!=null && pair.Length==2 ? pair[1] as object[] : null;
             if(names!=null && values!=null && names.All(x=>x is string) && values.All(x=>x is int || x is long || x is double || x is decimal)){
-                string key=json.Serialize(names);int layout;
+                string key=FastReplayJson.Write(names);int layout;
                 if(!channelLayoutIds.TryGetValue(key,out layout)){layout=channelLayouts.Count;channelLayoutIds.Add(key,layout);channelLayouts.Add(names);}
                 indexes.Add(entries.Count);entries.Add(new object[]{layout,values});
             }else entries.Add(value);
         }
         return indexes.Count==0 ? (object)page.ToArray() : new object[]{"BSP82G",indexes.ToArray(),entries.ToArray()};
     }
-    void FlushPage(){if(page.Count==0)return;int number=(stateCount-1)/PageSize;File.WriteAllText(Path.Combine(spool,"states-"+number+".json"),statePageJson.Serialize(CompactPage()));page.Clear();}
+    void FlushPage(){if(page.Count==0)return;int number=(stateCount-1)/PageSize;File.WriteAllText(Path.Combine(spool,"states-"+number+".json"),FastReplayJson.Write(CompactPage()));page.Clear();}
     static object CompactChunk(object[] input){
         // Clone row containers: checkpoint/director construction still owns original rows.
         var d=(object[])input.Clone();var motions=new List<object[]>();
@@ -292,7 +290,7 @@ public sealed partial class MissionExporter {
     List<Event> Bucket(int n){
         var list=new List<Event>();string file=Path.Combine(spool,n+".jsonl");if(!File.Exists(file))return list;
         using(var reader=new StreamReader(file))foreach(string line in Lines(reader)){
-            object[] outer=Arr(FastReplayJson.Read(line,json)),r=Arr(outer[1]);string tag=Str(r[0]);int id=Int(r[2]);
+            object[] outer=Arr(FastReplayJson.Read(line)),r=Arr(outer[1]);string tag=Str(r[0]);int id=Int(r[2]);
             if((tag=="l"||tag=="a")&&rich.Contains(id))continue;
             if(tag=="l")r[0]="m";
             if(tag=="e"){object[] full;if(identities.TryGetValue(id,out full)){r[3]=full[0];r[4]=full[1];}classes.Add(Str(r[3]));}
@@ -330,7 +328,7 @@ public sealed partial class MissionExporter {
                 Stream stream=file;if(input.EndsWith(".gz",StringComparison.OrdinalIgnoreCase))stream=new GZipStream(file,CompressionMode.Decompress,true);
                 using(stream)using(var reader=new StreamReader(stream,Encoding.UTF8,true,65536))foreach(string line in Lines(reader)){
                     if(String.IsNullOrWhiteSpace(line))continue;
-                    var row=Arr(FastReplayJson.Read(line,json));
+                    var row=Arr(FastReplayJson.Read(line));
                     try {Row(row);Records++;}
                     catch(FormatException ex){
                         if(!RecoverDamagedRows || !new[]{"Invalid entity","Invalid player flag","Non-data state value",
@@ -355,7 +353,7 @@ public sealed partial class MissionExporter {
             else {
                 var q=quality as Dictionary<string,object>;
                 if(q!=null){
-                    q["exportDamage"]=damageRows;
+                    q["exportDamage"]=damageRows.ToJson();
                     long bad=(q.ContainsKey("malformed")?Convert.ToInt64(q["malformed"]):0)+damageRows.Count;
                     q["malformed"]=bad;
                     q["partial"]=bad>0 || incomplete>0 || !Object.Equals(q["complete"],true) ||
@@ -378,7 +376,7 @@ public sealed partial class MissionExporter {
             Stage="Writing standalone mission";
             object[] start=origin??new object[]{100,100,10};
             Data(Path.Combine(temp,"replay","manifest.sqf"),new object[]{1,world,mission,duration,Interval,chunks,classes.OrderBy(s=>s).ToArray(),start,warnings.ToArray(),rich.Count>0,positionReference});
-            File.WriteAllText(Path.Combine(temp,"export-report.json"),json.Serialize(new Dictionary<string,object>{{"source",Path.GetFileName(input)},{"world",world},{"mission",mission},{"utc",recordedUtc},{"durationMs",duration},{"chunks",chunks},{"states",stateCount},{"internedStateEvents",stateInternHits},{"entities",definitions.Count},{"richEntities",rich.Count},{"warnings",warnings},{"sourceQuality",quality},{"ignoredProjectileRecords",unsupportedProjectiles},{"combatEffects",combatEffects},{"grenadePaths",grenadePaths}}),new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(temp,"export-report.json"),FastReplayJson.Write(new Dictionary<string,object>{{"source",Path.GetFileName(input)},{"world",world},{"mission",mission},{"utc",recordedUtc},{"durationMs",duration},{"chunks",chunks},{"states",stateCount},{"internedStateEvents",stateInternHits},{"entities",definitions.Count},{"richEntities",rich.Count},{"warnings",warnings},{"sourceQuality",quality},{"ignoredProjectileRecords",unsupportedProjectiles},{"combatEffects",combatEffects},{"grenadePaths",grenadePaths}}),new UTF8Encoding(false));
             // Only this job's verified private spool is removed, never input files.
             if(Path.GetFullPath(spool)!=Path.Combine(Path.GetFullPath(temp),"work"))throw new IOException("Invalid work path");
             Directory.Delete(spool,true);

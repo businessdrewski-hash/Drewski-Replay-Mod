@@ -12,7 +12,6 @@ using System.IO.Compression;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Linq;
-using System.Web.Script.Serialization;
 namespace Bellum {
 public sealed class ReplayConverter {
     public long BytesRead, TotalBytes, Records;
@@ -21,7 +20,6 @@ public sealed class ReplayConverter {
     public Task Work;
     public readonly Stopwatch Clock = new Stopwatch();
     private readonly CancellationTokenSource cancel = new CancellationTokenSource();
-    private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength=1048576, RecursionLimit=64 };
     private Session current;
     private long malformed;
     private int serial, outputs;
@@ -32,6 +30,12 @@ public sealed class ReplayConverter {
         public int? FirstMs, LastMs;
         public readonly SortedSet<int> Actors=new SortedSet<int>();
         public bool MoreActors;
+        // Same field names and order as the framework serializer wrote, so a
+        // recorded report keeps its shape without a reflection-based writer.
+        public Dictionary<string,object> ToJson(){
+            return new Dictionary<string,object>{
+                {"Count",Count},{"FirstMs",FirstMs},{"LastMs",LastMs},{"Actors",Actors},{"MoreActors",MoreActors}};
+        }
         public void Note(object[] row){
             Count++;
             if(row.Length<2 || !(row[0] is string))return;
@@ -111,7 +115,7 @@ public sealed class ReplayConverter {
             row=new object[]{"pt",track[0],t-track[1],x-track[2],y-track[3],z-track[4],row.Length==9?row[8]:0};
             track[1]=t;track[2]=x;track[3]=y;track[4]=z;
         }
-        current.Buffer.Append(json.Serialize(row)).Append('\n');
+        current.Buffer.Append(FastReplayJson.Write(row)).Append('\n');
         current.Records++;Interlocked.Increment(ref Records);
         if(current.Buffer.Length>=262144)FlushBlock();
     }
@@ -145,7 +149,7 @@ public sealed class ReplayConverter {
         if(current==null)return;
         long ownerDropped=0;foreach(long n in current.OwnerLoss.Values)ownerDropped+=n;
         Write(new object[]{"quality",new Dictionary<string,object>{
-            {"decoderDamage",current.DamageRows},{"partial",malformed>current.BadStart},
+            {"decoderDamage",current.DamageRows.ToJson()},{"partial",malformed>current.BadStart},
             {"complete",complete},{"sequenceGaps",current.Gaps},{"malformed",malformed-current.BadStart},
             {"sequenceConflicts",current.Conflicts},{"sequencePrecisionPackets",current.PrecisionPackets},{"serverDropped",current.Dropped},{"ownerDropped",ownerDropped},
             {"records",current.Records},{"terrainComplete",current.TerrainDone && current.HeightCount>0 && current.Heights.Count==current.HeightCount}}});
@@ -170,8 +174,8 @@ public sealed class ReplayConverter {
             int tag=raw.IndexOf("[\"\"",StringComparison.Ordinal);
             bool wrapped=tag>=0 && tag==raw.IndexOf('[',1) && tag+3<raw.Length && Char.IsLetter(raw[tag+3]);
             if(wrapped) raw=raw.Replace("\"\"","\"");
-            try{envelope=FastReplayJson.Read(raw,json) as object[];}
-            catch{if(wrapped)throw;envelope=json.DeserializeObject(raw.Replace("\"\"","\"")) as object[];}
+            try{envelope=FastReplayJson.Read(raw) as object[];}
+            catch{if(wrapped)throw;envelope=FastReplayJson.Read(raw.Replace("\"\"","\"")) as object[];}
             if(envelope==null || envelope.Length!=2 || !(envelope[1] is object[]) || !Finite(envelope[0]) || Num(envelope[0])!=Math.Floor(Num(envelope[0])))throw new FormatException();
             var token=Regex.Match(raw,@"^\[\s*([^,]+),").Groups[1].Value;
             var scientific=Regex.Match(token,@"^[0-9]+(?:\.([0-9]+))?[eE]\+?([0-9]+)$");
@@ -181,7 +185,7 @@ public sealed class ReplayConverter {
         if(Key(payload[0])!="session"){
             if(current==null)return;
             // Rounded old counters cannot prove duplicate identity; preserve their payloads.
-            string key=json.Serialize(envelope);if(step==1 && !current.Recent.Add(key))return;
+            string key=FastReplayJson.Write(envelope);if(step==1 && !current.Recent.Add(key))return;
             current.RecentOrder.Enqueue(key);if(current.RecentOrder.Count>256)current.Recent.Remove(current.RecentOrder.Dequeue());
             if(step>1)current.PrecisionPackets++;
             double low=seq-(step>1?step/2:0), high=seq+(step>1?step/2:0);

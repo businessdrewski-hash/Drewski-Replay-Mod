@@ -7,7 +7,6 @@ namespace Bellum {
 public sealed partial class MissionExporter {
     // Temporary JSON pages permit random reads while building checkpoints.
     // Only IDs and serialized payloads for the current 16 chunks stay in memory.
-    readonly System.Web.Script.Serialization.JavaScriptSerializer statePageJson = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength=Int32.MaxValue, RecursionLimit=64 };
     readonly List<SortedDictionary<int,string>> blockGroup=new List<SortedDictionary<int,string>>();
     readonly Dictionary<int,object[]> pageCache=new Dictionary<int,object[]>();
     readonly Queue<int> pageOrder=new Queue<int>();
@@ -15,7 +14,7 @@ public sealed partial class MissionExporter {
         int n=id/PageSize;
         object[] entries;
         if(!pageCache.TryGetValue(n,out entries)) {
-            var page=Arr(statePageJson.DeserializeObject(File.ReadAllText(Path.Combine(spool,"states-"+n+".json"))));
+            var page=Arr(FastReplayJson.Read(File.ReadAllText(Path.Combine(spool,"states-"+n+".json"))));
             bool compact=page.Length>0 && page[0] is string && (string)page[0]=="BSP82G";
             var indexes=compact?new HashSet<int>(Arr(page[1]).Select(Int)):new HashSet<int>();
             var values=compact?Arr(page[2]):page;
