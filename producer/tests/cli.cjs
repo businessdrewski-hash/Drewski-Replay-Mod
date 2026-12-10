@@ -34,6 +34,7 @@ function binary(argument) {
     if (process.env.DREWSKI_REPLAY) return path.resolve(process.env.DREWSKI_REPLAY);
     const built = [
         'producer/cli/bin/Release/net10.0/drewski-replay',
+        'producer/cli/bin/Release/net10.0/drewski-replay.exe',
         'producer/cli/bin/linux-x64/drewski-replay',
         'producer/cli/bin/win-x64/drewski-replay.exe'
     ].map(p=>path.join(root,p));
@@ -167,7 +168,11 @@ function suite(tool, cliExtra, scratch) {
             '-InputPath',scratch+'/fixture.rpt','-OutputDirectory',scratch+'/ps','-Session','2');
         if (game) args.push('-GameDirectory',game);
         const baseline = run(shell(),args);
-        if (baseline.status!==0) {
+        if (baseline.status===3) {
+            // A CI runner has no Arma 3 install, and the PowerShell driver finds
+            // one only through the Windows registry.
+            console.log('SKIP: the '+shell()+' baseline found no Arma 3 install, so receipt parity did not run.');
+        } else if (baseline.status!==0) {
             check(false, 'the '+shell()+' baseline conversion exited '+baseline.status+': '+((baseline.stdout||'')+(baseline.stderr||'')).slice(-400));
         } else {
             const files = fs.readdirSync(scratch+'/ps').filter(name=>name.endsWith('.pbo.json'));

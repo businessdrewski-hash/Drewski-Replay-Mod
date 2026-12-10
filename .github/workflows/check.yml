@@ -1,4 +1,4 @@
-name: Windows checks
+name: Windows and Linux checks
 on:
   push:
   pull_request:
@@ -19,8 +19,93 @@ jobs:
       - name: Check JavaScript syntax
         shell: pwsh
         run: |
-          Get-ChildItem producer,scripts,recorder/tests -Recurse -Filter '*.cjs' | ForEach-Object {
+          # Recursive, so scripts/tests and viewer/tests are included.
+          Get-ChildItem producer,scripts,recorder,validation,viewer -Recurse -Filter '*.cjs' -File | ForEach-Object {
             node --check $_.FullName
-            if ($LASTEXITCODE -ne 0) { throw $_.Name }
+            if ($LASTEXITCODE -ne 0) { throw $_.FullName }
           }
-
+  decode-parity:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            engine: powershell
+            shell: powershell
+          - os: ubuntu-latest
+            engine: pwsh
+            shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode the shared fixture
+        shell: ${{ matrix.shell }}
+        run: |
+          $text = node producer/tests/decode.cjs --engine ${{ matrix.engine }} 2>&1 | Out-String
+          Write-Output $text
+          if ($LASTEXITCODE -ne 0) { throw "Decode failed for ${{ matrix.engine }}" }
+          if ($text -notmatch '(?m)^combined ([0-9a-f]{64})') { throw 'No combined hash was printed' }
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| ${{ matrix.os }} | ${{ matrix.engine }} | $($Matches[1]) |"
+  cli:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            binary: producer/cli/bin/Release/net10.0/drewski-replay.exe
+          - os: ubuntu-latest
+            binary: producer/cli/bin/Release/net10.0/drewski-replay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the tool
+        run: dotnet build producer/cli -c Release --nologo
+      - name: Game locator cases
+        run: dotnet test producer/cli/tests --nologo
+      - name: Decode with the tool
+        shell: pwsh
+        run: |
+          $text = node producer/tests/decode.cjs --engine cli --binary ${{ matrix.binary }} 2>&1 | Out-String
+          Write-Output $text
+          if ($LASTEXITCODE -ne 0) { throw 'The tool failed to decode the fixture' }
+          if ($text -notmatch '(?m)^combined ([0-9a-f]{64})') { throw 'No combined hash was printed' }
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| ${{ matrix.os }} | cli | $($Matches[1]) |"
+      - name: CLI parity suite
+        run: node producer/tests/cli.cjs --binary ${{ matrix.binary }}
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish linux-x64
+        shell: pwsh
+        run: ./scripts/publish-cli.ps1 -Runtime linux-x64
+      - name: Run with no .NET SDK on PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="$PWD/producer/cli/bin/linux-x64/drewski-replay"
+          node producer/tests/decode.cjs --fixture-only --fixture "$RUNNER_TEMP/fixture.rpt"
+          env -i HOME="$HOME" "$binary" --version
+          env -i HOME="$HOME" "$binary" decode --input "$RUNNER_TEMP/fixture.rpt" --output "$RUNNER_TEMP/published"
+  packer:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packer parity
+        run: node scripts/tests/mission-files.cjs
+      - name: Recorder installer on a case-sensitive filesystem
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: ./recorder/tests/Test-Install-Linux.ps1
