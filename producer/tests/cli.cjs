@@ -233,7 +233,16 @@ function installReplay(tool, pbo, scratch) {
     const badNode = run(tool,['install-replay',pbo,path.join(scratch,'install-bad'),'--node',path.join(scratch,'absent-node')]);
     check(badNode.status===3, 'a missing --node exited '+badNode.status+', expected 3');
     check(/Install Node\.js 22 or later/.test(badNode.stderr||''), 'a missing --node printed '+badNode.stderr);
-    console.log('PASS: install-replay copies '+name+' and a missing node is reported.');
+    // A PBO without replay\actors.sqf is refused, so a wrong file cannot install.
+    const incomplete = path.join(scratch,'CliIncomplete.Tanoa.pbo');
+    savePbo(incomplete,[member('mission.sqm','"DRPortableDirect"')]);
+    const refused = run(tool,['install-replay',incomplete,path.join(scratch,'install-incomplete'),'--node',whichNode()]);
+    check(refused.status===4, 'a replay without actors.sqf exited '+refused.status+', expected 4');
+    check(/Replay scripts are missing\./.test((refused.stdout||'')+(refused.stderr||'')),
+        'a replay without actors.sqf printed '+((refused.stdout||'')+(refused.stderr||'')));
+    check(!fs.existsSync(path.join(scratch,'install-incomplete','CliIncomplete.Tanoa.pbo')),
+        'a replay without actors.sqf was installed anyway');
+    console.log('PASS: install-replay copies '+name+', and a missing node or missing actors.sqf is reported.');
 }
 
 // A minimal finished replay PBO, so install coverage does not depend on the
