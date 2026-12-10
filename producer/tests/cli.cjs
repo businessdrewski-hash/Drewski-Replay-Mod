@@ -9,6 +9,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const {spawnSync} = require('node:child_process');
 const {canonical, fixture} = require('./decode.cjs');
+const {savePbo, member} = require('../portable/lib/pbo-runtime.cjs');
 const root = path.resolve(__dirname, '..', '..');
 
 let failures = 0;
@@ -55,12 +56,38 @@ function engineHash(engine,extra) {
     const match = /^combined ([0-9a-f]{64})$/m.exec(result.stdout||'');
     return {hash: match ? match[1] : null, status: result.status, output: (result.stdout||'')+(result.stderr||'')};
 }
+// A missing engine and a broken engine both print no hash, so test the host
+// for the engine itself instead of reading its absence out of a null hash.
+function engineInstalled(engine) {
+    const program = engine==='powershell' ? 'powershell.exe' : 'pwsh';
+    return !spawnSync(program,['-NoProfile','-Command','exit 0'],{encoding:'utf8'}).error;
+}
+// An engine that is not installed may SKIP only when the run did not ask for
+// it. An engine that is installed and then fails must fail the suite.
+function compareLeg(engine, result, requested, expected) {
+    if (!engineInstalled(engine)) {
+        if (requested) check(false, engine+' was requested but is not installed on this host');
+        else console.log('SKIP: '+engine+' is not installed, so the '+engine+' leg is not compared.');
+        return;
+    }
+    check(result.status===0, 'the '+engine+' decode exited '+result.status+': '+result.output.slice(-400));
+    check(result.hash!==null, 'the '+engine+' decode printed no combined hash: '+result.output.slice(-400));
+    if (result.hash!==null && expected!==null)
+        check(result.hash===expected, 'the '+engine+' hash '+result.hash+' differs from '+expected);
+    if (result.hash!==null && result.hash===expected)
+        console.log('PASS: the CLI and '+engine+' decode the same fixture to '+expected);
+}
 
 function main(argv) {
     let chosen = null;
+    const required = new Set();
     for (let i=0; i<argv.length; i++) {
         if (argv[i]==='--binary') chosen = argv[++i];
+        else if (argv[i]==='--require') required.add(argv[++i]);
         else throw new Error('Unknown option '+argv[i]);
+    }
+    for (const engine of required) {
+        if (!['pwsh','powershell'].includes(engine)) throw new Error('Unknown engine '+engine);
     }
     const tool = binary(chosen);
     if (!tool) {
@@ -70,30 +97,22 @@ function main(argv) {
     const cliExtra = ['--binary', tool];
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(),'DrewskiCliTest-'));
     try {
-        return suite(tool, cliExtra, scratch);
+        return suite(tool, cliExtra, scratch, required);
     } finally {
         if (path.dirname(scratch)!==path.resolve(os.tmpdir()) || !/^DrewskiCliTest-[\w-]+$/.test(path.basename(scratch))) throw new Error('Unexpected scratch path');
         fs.rmSync(scratch,{recursive:true,force:true});
     }
 }
 
-function suite(tool, cliExtra, scratch) {
+function suite(tool, cliExtra, scratch, required) {
     const pwsh = engineHash('pwsh');
     const cli = engineHash('cli', cliExtra);
     check(cli.status===0, 'the CLI decode exited '+cli.status+' '+cli.output);
     check(cli.hash!==null, 'the CLI decode printed no combined hash');
-    if (pwsh.hash===null) {
-        console.log('SKIP: pwsh is not available, so the PowerShell leg is not compared.');
-    } else {
-        check(cli.hash===pwsh.hash, 'CLI hash '+cli.hash+' differs from pwsh '+pwsh.hash);
-        console.log('PASS: the CLI and pwsh decode the same fixture to '+cli.hash);
-    }
-    if (process.platform==='win32') {
-        const windows = engineHash('powershell');
-        if (windows.hash!==null && cli.hash!==null)
-            check(cli.hash===windows.hash, 'CLI hash '+cli.hash+' differs from Windows PowerShell '+windows.hash);
-        else
-            console.log('SKIP: Windows PowerShell printed no combined hash.');
+    compareLeg('pwsh', pwsh, required.has('pwsh'), cli.hash);
+    if (process.platform==='win32' || required.has('powershell')) {
+        // Windows ships PowerShell 5.1, so on Windows its absence is a failure.
+        compareLeg('powershell', engineHash('powershell'), true, cli.hash);
     } else {
         console.log('SKIP: Windows PowerShell 5.1 is not present on this host.');
     }
@@ -144,22 +163,34 @@ function suite(tool, cliExtra, scratch) {
         console.log('PASS: '+(count?count[1]:'?')+' locator cases pass under dotnet test.');
     }
 
-    // Conversion and receipt parity need a game install; skip cleanly without one.
+    // Conversion and receipt parity need a game install. install-replay needs
+    // only a replay PBO, so a missing game must not hide that coverage.
     fs.writeFileSync(scratch+'/fixture.rpt',fixture(false));
     const converted = run(tool,['convert','--input',scratch+'/fixture.rpt','--out',scratch+'/cli','--session','2']);
+    let replayPbo = null;
     if (converted.status===3) {
         console.log('SKIP: no Arma 3 install was found, so conversion and receipt parity did not run.');
-        return finish();
+    } else {
+        check(converted.status===0, 'the CLI convert exited '+converted.status+': '+((converted.stdout||'')+(converted.stderr||'')).slice(-400));
+        if (converted.status===0) {
+            const replay = fs.readdirSync(scratch+'/cli').filter(name=>name.endsWith('.pbo'));
+            check(replay.length===1, 'the CLI wrote '+replay.length+' replay PBOs');
+            if (replay.length===1) {
+                replayPbo = scratch+'/cli/'+replay[0];
+                const receipt = replayPbo+'.json';
+                check(fs.existsSync(receipt), 'the CLI wrote no receipt');
+                if (fs.existsSync(receipt)) receiptParity(receipt, scratch);
+                console.log('PASS: the CLI converted the fixture and wrote a receipt.');
+            }
+        }
     }
-    check(converted.status===0, 'the CLI convert exited '+converted.status+': '+((converted.stdout||'')+(converted.stderr||'')).slice(-400));
-    const replay = fs.readdirSync(scratch+'/cli').filter(name=>name.endsWith('.pbo'));
-    check(replay.length===1, 'the CLI wrote '+replay.length+' replay PBOs');
-    const receipt = scratch+'/cli/'+replay[0]+'.json';
-    check(fs.existsSync(receipt), 'the CLI wrote no receipt');
-    console.log('PASS: the CLI converted the fixture and wrote a receipt.');
+    installReplay(tool, replayPbo || syntheticReplay(scratch), scratch);
+    return finish();
+}
 
-    // The PowerShell driver discovers a game from the registry, which only
-    // exists on Windows, so a Linux baseline run needs ARMA3_PATH.
+// The PowerShell driver discovers a game from the registry, which only exists
+// on Windows, so a Linux baseline run needs ARMA3_PATH.
+function receiptParity(receipt, scratch) {
     const game = process.env.ARMA3_PATH;
     if (has(shell()) && (process.platform==='win32' || game)) {
         const args = ['-NoProfile'];
@@ -187,15 +218,30 @@ function suite(tool, cliExtra, scratch) {
     } else {
         console.log('SKIP: no PowerShell host, or no ARMA3_PATH on this host, so receipt parity did not run.');
     }
+}
 
-    const fresh = scratch+'/install';
-    const withNode = run(tool,['install-replay',scratch+'/cli/'+replay[0],fresh,'--node',whichNode()]);
+// install-replay needs the mission packer and Node, not an Arma 3 install.
+function installReplay(tool, pbo, scratch) {
+    const name = path.basename(pbo);
+    const fresh = path.join(scratch,'install');
+    const withNode = run(tool,['install-replay',pbo,fresh,'--node',whichNode()]);
     check(withNode.status===0, 'install-replay --node exited '+withNode.status+': '+((withNode.stdout||'')+(withNode.stderr||'')).slice(-400));
-    const badNode = run(tool,['install-replay',scratch+'/cli/'+replay[0],scratch+'/install-bad','--node',scratch+'/absent-node']);
+    const installed = path.join(fresh,name);
+    check(fs.existsSync(installed), 'install-replay wrote no '+name);
+    if (fs.existsSync(installed))
+        check(fs.readFileSync(installed).equals(fs.readFileSync(pbo)), 'the installed replay differs from '+name);
+    const badNode = run(tool,['install-replay',pbo,path.join(scratch,'install-bad'),'--node',path.join(scratch,'absent-node')]);
     check(badNode.status===3, 'a missing --node exited '+badNode.status+', expected 3');
     check(/Install Node\.js 22 or later/.test(badNode.stderr||''), 'a missing --node printed '+badNode.stderr);
-    console.log('PASS: --node is honoured and a missing node is reported.');
-    return finish();
+    console.log('PASS: install-replay copies '+name+' and a missing node is reported.');
+}
+
+// A minimal finished replay PBO, so install coverage does not depend on the
+// game install that conversion needs.
+function syntheticReplay(scratch) {
+    const pbo = path.join(scratch,'CliSuite.Tanoa.pbo');
+    savePbo(pbo,[member('mission.sqm','"DRPortableDirect"'),member('replay\\actors.sqf','// replay actors')]);
+    return pbo;
 }
 
 function whichNode() {
