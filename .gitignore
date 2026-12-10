@@ -2,6 +2,7 @@
 /Drewski Replay Tools.exe
 /app-*.exe*
 /producer/rpt/BellumArchive.exe
+/producer/cli/bin/
 # Review the signed mod and derivatives before distributing a public binary release.
 /viewer/@DrewskiReplayMod/
 *.rpt
