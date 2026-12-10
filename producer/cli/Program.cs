@@ -9,7 +9,7 @@ namespace Bellum.Cli {
 @"Usage: drewski-replay <verb> [options]
 
   decode         --input <recording> --output <directory> [--session <n>] [--recover]
-  convert        --input <recording> --out <directory> [--game <path>] [--node <path>]
+  convert        --input <recording> (--out|--output) <directory> [--game <path>] [--node <path>]
                  [--session <n>] [--recover] [--bank <directory>]
   prepare        <mission directory> <destination> [--node <path>]
   install-replay <replay PBO> <destination> [--node <path>]
