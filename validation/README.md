@@ -13,6 +13,7 @@ Run commands from the source root. Use a disposable mission and destination fold
 | Game data folder | `node producer/tests/game-data.cjs` | Upper-case and lower-case `addons` folders resolve |
 | Packer parity | `node scripts/tests/mission-files.cjs` | The recorded PBO SHA-256 and member order match on both hosts |
 | Recorder installer on Linux | `pwsh -File recorder/tests/Test-Install-Linux.ps1` | Preview list, payload bytes, case-fold refusal and path checks pass |
+| Linux round trip | `pwsh -File validation/Test-LinuxRoundTrip.ps1 -ServerDirectory "<server>" -GameDirectory "<client>"` | Records one round on a headless server, converts the log and validates the replay PBO; `-TimeoutSeconds` and `-KeepArtifacts` control time and cleanup |
 | Packaged application | `powershell.exe -STA -File validation/Desktop-Smoke.ps1 -ToolkitDirectory "<extracted app folder>" -Recording "<test RPT>"` | App buttons install, export and convert a mission, then install the replay and verify the server mod and key |
 | Retail capture | `recorder/tests/RecorderSmoke.VR`; then `node recorder/tests/check-capture.cjs "<RPT>" "<decoded.aar.gz>"` | Compare expected actor state, equipment, vehicle state and writer output against the decoded log |
 | Retail playback | `viewer/tests/prepare-observed-replay.cjs` and `viewer/tests/observe.sqf` | Stage a converted VR fixture in a new test mission. Inspect its RPT for completed playback checks and failures |

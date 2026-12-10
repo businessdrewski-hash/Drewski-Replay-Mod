@@ -36,6 +36,7 @@ The .NET tool `drewski-replay` runs the same conversion as the app. It runs on W
 | Pack a mission | `drewski-replay prepare <mission folder> <destination>` | **Install and export PBO** in **Mission recorder**, or `node scripts\mission-files.cjs prepare <mission> <destination>` |
 | Install a replay | `drewski-replay install-replay <replay pbo> <destination>` | **Install replay** in **Viewer setup**, or `node scripts\mission-files.cjs install <pbo> <destination>` |
 
+- The input file ends in `.rpt`, `.rpt.gz`, `.aar.gz`, `.brl` or `.pbo`.
 - `--game <path>` selects the Arma 3 installation for the animation files. `ARMA3_PATH` sets the same path once. Point it at a client installation: a dedicated-server package holds a different animation archive, and the converter cannot read it.
 - `--node <path>` selects the Node.js runtime. `convert`, `prepare` and `install-replay` need Node.js 22 or later.
 - `--session <n>` converts one round. Without it, every round is converted.

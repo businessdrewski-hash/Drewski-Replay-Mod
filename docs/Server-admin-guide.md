@@ -34,12 +34,12 @@ The recorder and the converter run on Linux. The converter is a .NET tool named 
 2. **Start the server with logging.** Do not pass `-noLogs`. This server build writes `diag_log` lines to standard output, not to a `.rpt` file. Capture the output:
    ```
    ./arma3server_x64 -server -config=server.cfg -profiles=/srv/arma/profiles \
-       -autoInit > /srv/arma/logs/session.log 2>&1
+       -autoInit > /srv/arma/logs/session.rpt 2>&1
    ```
-   The log keeps the `BAR1|` lines and the `DRQA_DONE` line. `-autoInit` loads the first mission in `server.cfg` only when the config sets `persistent = 1`.
+   The log keeps the `BAR1|` lines and the `DRQA_DONE` line. Name the captured stream with `.rpt`. The converter reads `.rpt`, `.rpt.gz`, `.aar.gz`, `.brl` and prepared `.pbo` files. `-autoInit` loads the first mission in `server.cfg` only when the config sets `persistent = 1`.
 3. **Convert the log.**
    ```
-   ./drewski-replay convert --input /srv/arma/logs/session.log --out /srv/arma/replays \
+   ./drewski-replay convert --input /srv/arma/logs/session.rpt --out /srv/arma/replays \
        --game "/path/to/Arma 3"
    ```
    The tool writes one replay PBO per round and a `.pbo.json` receipt beside it. Point `--game` at an Arma 3 **client** installation. A dedicated-server package is not sufficient: its animation archive is a different variant and the converter cannot read it. Set `ARMA3_PATH` in place of `--game` to reuse one path. Without either, the tool searches its own folder, a server install beside it and the Steam library folders.
