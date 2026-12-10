@@ -60,23 +60,9 @@ function Find-GameDirectory {
     throw 'Choose your installed Arma 3 game folder. It should contain Addons\anims_f_data.pbo, which the producer reads to build replay animations.'
 }
 
-function Wait-Conversion($task, [string]$label) {
-    $next = 0
-    while (!$task.Work.IsCompleted) {
-        if ($task.Clock.Elapsed.TotalSeconds -ge $next) {
-            $amount = if ($task -is [Bellum.ReplayConverter]) {
-                '{0:N0} / {1:N0} MiB' -f ($task.BytesRead/1MB),($task.TotalBytes/1MB)
-            } else { '{0}%' -f $task.Percent }
-            Write-Host "$label - $($task.Stage) - $amount"
-            $next += 5
-        }
-        Start-Sleep -Milliseconds 150
-    }
-    $task.Finish()
-}
-
 $game = Find-GameDirectory $GameDirectory
 & (Join-Path $PSScriptRoot 'rpt/Load-Converter.ps1')
+. (Join-Path $PSScriptRoot 'rpt/Progress.ps1')
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
 $jobName = 'DrewskiReplay-' + [guid]::NewGuid().ToString('N')
 $jobPath = Join-Path $tempRoot $jobName
@@ -96,15 +82,7 @@ try {
         $rounds = @([pscustomobject]@{ Number = $number; File = $inputRecording })
     } else {
         $decoded = Join-Path $job 'decoded'
-        $decoder = New-Object Bellum.ReplayConverter
-        $decoder.RecoverDamagedRows = [bool]$RecoverDamagedRows
-        $decoder.RequestedSession = $Session
-        $decoder.Start($inputRecording,$decoded)
-        try { Wait-Conversion $decoder 'Reading server log' } finally { $decoder.Cancel() }
-        $rounds = @(Get-ChildItem -LiteralPath $decoded -Filter '*.aar.gz' -File | ForEach-Object {
-            if ($_.Name -notmatch '_(\d+)\.aar\.gz$') { throw 'Unrecognized session filename from decoder.' }
-            [pscustomobject]@{ Number = [int]$Matches[1]; File = $_.FullName }
-        } | Sort-Object Number)
+        $rounds = @(& (Join-Path $PSScriptRoot 'Decode-Rpt.ps1') -InputPath $inputRecording -OutputDirectory $decoded -Session $Session -RecoverDamagedRows:$RecoverDamagedRows)
     }
     if (!$rounds.Count) { throw 'No recorder sessions were found. Use the RPT from the machine that hosted the recorded mission.' }
     if ($Session) {
