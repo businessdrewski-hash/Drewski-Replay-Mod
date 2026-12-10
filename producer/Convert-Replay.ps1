@@ -26,6 +26,9 @@ foreach ($configuration in @('Release','Debug')) {
 }
 $packaged = Join-Path $PSScriptRoot "cli/bin/$rid/$name"
 if (!$tool -and (Test-Path -LiteralPath $packaged -PathType Leaf)) { $tool = $packaged }
+# The release ZIP puts the published binary beside this script, at producer/cli/.
+$toolkit = Join-Path $PSScriptRoot "cli/$name"
+if (!$tool -and (Test-Path -LiteralPath $toolkit -PathType Leaf)) { $tool = $toolkit }
 if (!$tool) {
     $found = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($found) { $tool = $found.Source }
