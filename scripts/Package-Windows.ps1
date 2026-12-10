@@ -18,7 +18,8 @@ foreach($folder in 'recorder','producer','viewer/@DrewskiReplayMod'){
     $base=Join-Path $root $folder
     foreach($file in (Get-ChildItem -LiteralPath $base -Recurse -File)){
         $relative=$file.FullName.Substring($root.Length+1).Replace('\','/')
-        if($relative -match '/tests/|/AUDIT\.md$|/.*validation.*\.json$|^producer/cli/bin/'){continue}
+        # The toolkit ships the compiled CLI binary, never the CLI project or build tree.
+        if($relative -match '/tests/|/AUDIT\.md$|/.*validation.*\.json$|^producer/cli/'){continue}
         $allowed=$file.Extension -in '.sqf','.sqm','.hpp','.ext','.cs','.cpp','.ps1','.cjs','.txt','.md','.json'
         $allowed=$allowed -or ($relative -match '^viewer/@DrewskiReplayMod/(?:addons/[^/]+\.(pbo|bisign)|keys/[^/]+\.bikey|mod\.cpp)$')
         $allowed=$allowed -or ($relative -in 'producer/portable/lib/deflate.dll','producer/portable/lib/deflate-helper.exe','producer/rpt/BellumArchive.exe')
