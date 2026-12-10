@@ -53,7 +53,7 @@ async function filesBelow(root, folder, entries) {
     }
   }
 }
-async function pack(source,temp) {
+async function pack(source,temp,hook) {
   const files=[]; await filesBelow(source,source,files);
   const h=crypto.createHash('sha1');
   const w=await fs.promises.open(temp,'wx');
@@ -65,6 +65,7 @@ async function pack(source,temp) {
     for(const file of files) {const hdr=Buffer.alloc(20);hdr.writeUInt32LE(file.size,16);
       await write(Buffer.from(file.name+'\0'));await write(hdr);}
     await write(Buffer.alloc(21));
+    if(hook)await hook(files);
     for(const file of files) {
       let length=0;const dataHash=hash();
       for await(const b of fs.createReadStream(file.full)){length+=b.length;dataHash.update(b);await write(b);}
@@ -137,4 +138,4 @@ async function main([mode, input, directory]) {
   }finally{await fs.promises.rm(temp,{force:true});}
 }
 if(require.main===module)main(process.argv.slice(2)).catch(e=>{console.error(e.message);process.exitCode=1;});
-module.exports={main};
+module.exports={main,pack};
