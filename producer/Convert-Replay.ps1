@@ -8,13 +8,16 @@ param(
     [string]$BankDirectory
 )
 $ErrorActionPreference = 'Stop'
-if ($PSVersionTable.PSEdition -ne 'Desktop') {
-    throw 'Run Convert-Replay.ps1 with Windows PowerShell 5.1 or open Replay Studio.'
+if ($PSVersionTable.PSVersion.Major -lt 5) {
+    throw 'Run Convert-Replay.ps1 with Windows PowerShell 5.1, PowerShell 7 or open Replay Studio.'
 }
 $source = (Get-Item -LiteralPath $InputPath).FullName
 if (!(Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Choose a recording file.' }
 $destination = [IO.Path]::GetFullPath($OutputDirectory)
-$node = (Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+$windows = $PSVersionTable.PSEdition -eq 'Desktop' -or $env:OS -eq 'Windows_NT'
+$nodeName = 'node'
+if ($windows) { $nodeName = 'node.exe' }
+$node = (Get-Command $nodeName -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 $includedNode = Join-Path $PSScriptRoot '../runtime/node.exe'
 if (Test-Path -LiteralPath $includedNode -PathType Leaf) { $node = (Resolve-Path -LiteralPath $includedNode).Path }
 if (!$node) { throw 'Install Node.js 22 or later on the converting PC, or use the Windows release with Node included.' }
@@ -37,6 +40,7 @@ function Find-GameDirectory {
     $candidates = @()
     if ($ExplicitPath) { $candidates += $ExplicitPath }
     else {
+        if (!$windows) { throw 'Choose your installed Arma 3 game folder. It should contain Addons\anims_f_data.pbo, which the producer reads to build replay animations.' }
         foreach ($key in @('HKLM:\SOFTWARE\WOW6432Node\bohemia interactive\arma 3','HKLM:\SOFTWARE\bohemia interactive\arma 3')) {
             $location = (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).main
             if ($location) { $candidates += $location }
@@ -63,7 +67,7 @@ function Find-GameDirectory {
 $game = Find-GameDirectory $GameDirectory
 & (Join-Path $PSScriptRoot 'rpt/Load-Converter.ps1')
 . (Join-Path $PSScriptRoot 'rpt/Progress.ps1')
-$tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+$tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar)
 $jobName = 'DrewskiReplay-' + [guid]::NewGuid().ToString('N')
 $jobPath = Join-Path $tempRoot $jobName
 $job = [IO.Directory]::CreateDirectory($jobPath).FullName
