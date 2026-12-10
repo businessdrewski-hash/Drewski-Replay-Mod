@@ -4,15 +4,25 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace Bellum.Cli {
     // Mirrors the PowerShell decode step: start, wait with the same progress
-    // cadence, then report the malformed count the decoder recorded.
+    // cadence, then read back the malformed count the decoder recorded.
     internal static class Decoder {
         const long Megabyte=1048576;
+        static readonly Regex RoundName=new Regex("_(\\d+)\\.aar\\.gz$");
 
         public static void Run(string input,string output,int session,bool recover) {
+            List<Round> rounds=Decode(input,output,session,recover);
+            long malformed=0;
+            foreach (Round round in rounds) malformed+=Malformed(round.File);
+            if (malformed>0)
+                throw new CliException(Program.Failure,"The decoder reported "+malformed.ToString(CultureInfo.InvariantCulture)+" malformed row(s). Keep the original recording.");
+        }
+
+        public static List<Round> Decode(string input,string output,int session,bool recover) {
             string source=Path.GetFullPath(input);
             if (!File.Exists(source)) throw new CliException(Program.NotFound,"Choose a recording file. Not found: "+source);
             string destination=Path.GetFullPath(output);
@@ -23,12 +33,21 @@ namespace Bellum.Cli {
             try { Wait(converter); } finally { converter.Cancel(); }
             string message;
             while (converter.Messages.TryDequeue(out message)) Console.Out.WriteLine(message);
-            long malformed=0;
+            var rounds=new List<Round>();
             string[] files=Directory.GetFiles(destination,"*.aar.gz");
             Array.Sort(files,StringComparer.Ordinal);
-            foreach (string file in files) malformed+=Malformed(file);
-            if (malformed>0)
-                throw new CliException(Program.Failure,"The decoder reported "+malformed.ToString(CultureInfo.InvariantCulture)+" malformed row(s). Keep the original recording.");
+            foreach (string file in files) {
+                string name=Path.GetFileName(file);
+                if (!RoundName.IsMatch(name)) throw new FormatException("Unrecognized session filename from decoder.");
+                rounds.Add(new Round(Number(name),file));
+            }
+            rounds.Sort(delegate(Round left,Round right) { return left.Number.CompareTo(right.Number); });
+            return rounds;
+        }
+
+        public static int Number(string name) {
+            Match match=RoundName.Match(name);
+            return match.Success ? Int32.Parse(match.Groups[1].Value,CultureInfo.InvariantCulture) : 0;
         }
 
         static void Wait(ReplayConverter converter) {
@@ -64,5 +83,11 @@ namespace Bellum.Cli {
             }
             return 0;
         }
+    }
+
+    internal sealed class Round {
+        public readonly int Number;
+        public readonly string File;
+        public Round(int number,string file) { Number=number; File=file; }
     }
 }

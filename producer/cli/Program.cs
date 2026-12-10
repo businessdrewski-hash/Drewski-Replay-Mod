@@ -60,7 +60,23 @@ namespace Bellum.Cli {
         }
 
         static int ConvertCommand(string[] args) {
-            throw new CliException(Usage,"The convert verb is not available in this build.");
+            string input=null,output=null,game=null,node=null,bank=null;
+            int session=0;
+            bool recover=false;
+            for (int i=1;i<args.Length;i++) {
+                string name=Name(args[i]);
+                if (name=="--input") input=Value(args,ref i,name);
+                else if (name=="--out" || name=="--output") output=Value(args,ref i,name);
+                else if (name=="--game") game=Value(args,ref i,name);
+                else if (name=="--node") node=Value(args,ref i,name);
+                else if (name=="--bank") bank=Value(args,ref i,name);
+                else if (name=="--session") session=Session(args,ref i,name);
+                else if (name=="--recover") recover=true;
+                else throw new CliException(Usage,"Unknown option for convert: "+name);
+            }
+            if (input==null || output==null) throw new CliException(Usage,"convert needs --input and --out.");
+            Converter.Run(input,output,game,node,session,recover,bank);
+            return Success;
         }
 
         static int PackCommand(string[] args,string mode) {
