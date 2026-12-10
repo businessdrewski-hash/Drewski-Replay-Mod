@@ -19,12 +19,12 @@ namespace Bellum.Cli {
             long malformed=0;
             foreach (Round round in rounds) malformed+=Malformed(round.File);
             if (malformed>0)
-                throw new CliException(Program.Failure,"The decoder reported "+malformed.ToString(CultureInfo.InvariantCulture)+" malformed row(s). Keep the original recording.");
+                throw new CliException(CliException.Failure,"The decoder reported "+malformed.ToString(CultureInfo.InvariantCulture)+" malformed row(s). Keep the original recording.");
         }
 
         public static List<Round> Decode(string input,string output,int session,bool recover) {
             string source=Path.GetFullPath(input);
-            if (!File.Exists(source)) throw new CliException(Program.NotFound,"Choose a recording file. Not found: "+source);
+            if (!File.Exists(source)) throw new CliException(CliException.NotFound,"Choose a recording file. Not found: "+source);
             string destination=Path.GetFullPath(output);
             var converter=new ReplayConverter();
             converter.RecoverDamagedRows=recover;

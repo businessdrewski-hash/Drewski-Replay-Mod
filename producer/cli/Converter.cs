@@ -11,14 +11,14 @@ namespace Bellum.Cli {
     internal static class Converter {
         public static void Run(string input,string output,string game,string node,int session,bool recover,string bank) {
             string source=Path.GetFullPath(input);
-            if (!File.Exists(source)) throw new CliException(Program.NotFound,"Choose a recording file. Not found: "+source);
+            if (!File.Exists(source)) throw new CliException(CliException.NotFound,"Choose a recording file. Not found: "+source);
             string destination=Path.GetFullPath(output);
             if (source.EndsWith(".pbo",StringComparison.OrdinalIgnoreCase)) {
-                if (session>1) throw new CliException(Program.Usage,"A converted mission PBO contains one round.");
+                if (session>1) throw new CliException(CliException.Usage,"A converted mission PBO contains one round.");
                 ConvertPbo(source,destination,node,bank);
                 return;
             }
-            if (!Supported(source)) throw new CliException(Program.NotFound,"Choose a .rpt, .rpt.gz, .aar.gz, .brl or prepared .pbo file.");
+            if (!Supported(source)) throw new CliException(CliException.NotFound,"Choose a .rpt, .rpt.gz, .aar.gz, .brl or prepared .pbo file.");
             string executable=HostTools.Node(node);
             string master=GameLocator.Find(game,HostTools.ToolDirectory());
             string tempRoot=Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
@@ -29,13 +29,13 @@ namespace Bellum.Cli {
                 string recording=source;
                 if (source.EndsWith(".brl",StringComparison.OrdinalIgnoreCase)) recording=Unpack(source,job);
                 List<Round> rounds=Discover(recording,Path.Combine(job,"decoded"),session,recover);
-                if (rounds.Count==0) throw new CliException(Program.Failure,"No recorder sessions were found. Use the RPT from the machine that hosted the recorded mission.");
+                if (rounds.Count==0) throw new CliException(CliException.Failure,"No recorder sessions were found. Use the RPT from the machine that hosted the recorded mission.");
                 if (session>0) {
                     var found=new List<string>();
                     foreach (Round round in rounds) found.Add(round.Number.ToString(CultureInfo.InvariantCulture));
                     var selected=new List<Round>();
                     foreach (Round round in rounds) if (round.Number==session) selected.Add(round);
-                    if (selected.Count==0) throw new CliException(Program.Failure,"Round "+session.ToString(CultureInfo.InvariantCulture)+" is missing from this file. Available rounds: "+String.Join(", ",found.ToArray()));
+                    if (selected.Count==0) throw new CliException(CliException.Failure,"Round "+session.ToString(CultureInfo.InvariantCulture)+" is missing from this file. Available rounds: "+String.Join(", ",found.ToArray()));
                     rounds=selected;
                 }
                 Directory.CreateDirectory(destination);
@@ -49,7 +49,7 @@ namespace Bellum.Cli {
                     Wait(exporter);
                     string code=String.Format(CultureInfo.InvariantCulture,"{0}",round.Number);
                     int exitCode=HostTools.Run(executable,new string[]{export,exporter.Result,round.File,destination,stage,code,master});
-                    if (exitCode!=0) throw new CliException(Program.Failure,"Round "+code+" failed verification or packaging. See the message above.");
+                    if (exitCode!=0) throw new CliException(CliException.Failure,"Round "+code+" failed verification or packaging. See the message above.");
                     RemoveStage(stage,job);
                 }
             } finally {
@@ -75,10 +75,10 @@ namespace Bellum.Cli {
         static string Unpack(string source,string job) {
             string unpack=Path.Combine(HostTools.ProducerDirectory(),"rpt","BellumArchive.exe");
             if (!File.Exists(unpack))
-                throw new CliException(Program.NotFound,"For legacy .brl files, copy BellumArchive.exe from the original recorder distribution into producer\\rpt or convert the server RPT directly.");
+                throw new CliException(CliException.NotFound,"For legacy .brl files, copy BellumArchive.exe from the original recorder distribution into producer\\rpt or convert the server RPT directly.");
             string recording=Path.Combine(job,"recording.rpt");
             if (HostTools.Run(unpack,new string[]{"unpack",source,recording})!=0)
-                throw new CliException(Program.Failure,"The legacy archive failed its integrity check.");
+                throw new CliException(CliException.Failure,"The legacy archive failed its integrity check.");
             return recording;
         }
 
@@ -94,7 +94,7 @@ namespace Bellum.Cli {
                 arguments.Add(Path.GetFullPath(bank));
             }
             if (HostTools.Run(executable,arguments.ToArray())!=0)
-                throw new CliException(Program.Failure,"Could not convert this PBO. Use a 3.6.5 producer PBO with its original bank. Already-portable replay PBOs can be installed directly.");
+                throw new CliException(CliException.Failure,"Could not convert this PBO. Use a 3.6.5 producer PBO with its original bank. Already-portable replay PBOs can be installed directly.");
         }
 
         static void Wait(MissionExporter exporter) {

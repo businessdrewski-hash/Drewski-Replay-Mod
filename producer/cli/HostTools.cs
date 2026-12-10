@@ -22,7 +22,7 @@ namespace Bellum.Cli {
                 if (File.Exists(candidate)) return candidate;
                 directory=Path.GetDirectoryName(directory.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar));
             }
-            throw new CliException(Program.NotFound,"Cannot find "+relative+" beside the tool. Run drewski-replay from a release or keep the producer folder next to the binary.");
+            throw new CliException(CliException.NotFound,"Cannot find "+relative+" beside the tool. Run drewski-replay from a release or keep the producer folder next to the binary.");
         }
 
         public static string ProducerDirectory() {
@@ -33,20 +33,20 @@ namespace Bellum.Cli {
             string producer=ProducerDirectory();
             string scripts=Path.Combine(Path.GetDirectoryName(producer),"scripts");
             string candidate=Path.Combine(scripts,name);
-            if (!File.Exists(candidate)) throw new CliException(Program.NotFound,"Cannot find "+name+" beside the tool. Run drewski-replay from a release or keep the scripts folder next to the producer folder.");
+            if (!File.Exists(candidate)) throw new CliException(CliException.NotFound,"Cannot find "+name+" beside the tool. Run drewski-replay from a release or keep the scripts folder next to the producer folder.");
             return candidate;
         }
 
         public static string Node(string explicitPath) {
             string node=String.IsNullOrEmpty(explicitPath) ? LocateNode() : Path.GetFullPath(explicitPath);
             if (node==null || !File.Exists(node))
-                throw new CliException(Program.NotFound,"Install Node.js 22 or later on the converting PC, or use the Windows release with Node included.");
+                throw new CliException(CliException.NotFound,"Install Node.js 22 or later on the converting PC, or use the Windows release with Node included.");
             int exitCode;
             string version=Capture(node,new string[]{"--version"},out exitCode);
             Match match=Regex.Match((version==null?"":version).Trim(),"^v(\\d+)\\.");
             int major;
             if (exitCode!=0 || !match.Success || !Int32.TryParse(match.Groups[1].Value,out major) || major<22)
-                throw new CliException(Program.NotFound,"Conversion requires Node.js 22 or later.");
+                throw new CliException(CliException.NotFound,"Conversion requires Node.js 22 or later.");
             return node;
         }
 

@@ -17,7 +17,7 @@ namespace Bellum.Cli {
         public static string Find(string explicitPath,string executableDirectory,string[] steamRoots) {
             if (explicitPath!=null && explicitPath.Length>0) {
                 string chosen=Validate(explicitPath);
-                if (chosen==null) throw new CliException(Program.NotFound,"Choose your installed Arma 3 game folder. It should contain "+Probe+", which the producer reads to build replay animations. Not found: "+Path.GetFullPath(explicitPath));
+                if (chosen==null) throw new CliException(CliException.NotFound,"Choose your installed Arma 3 game folder. It should contain "+Probe+", which the producer reads to build replay animations. Not found: "+Path.GetFullPath(explicitPath));
                 return chosen;
             }
             List<string> candidates=Candidates(explicitPath,executableDirectory,steamRoots);
@@ -25,7 +25,7 @@ namespace Bellum.Cli {
                 string chosen=Validate(candidate);
                 if (chosen!=null) return chosen;
             }
-            throw new CliException(Program.NotFound,"Choose your installed Arma 3 game folder. It should contain "+Probe+", which the producer reads to build replay animations. Set --game or ARMA3_PATH, or install Arma 3 under a Steam library. Tried: "+String.Join(", ",candidates.ToArray())+".");
+            throw new CliException(CliException.NotFound,"Choose your installed Arma 3 game folder. It should contain "+Probe+", which the producer reads to build replay animations. Set --game or ARMA3_PATH, or install Arma 3 under a Steam library. Tried: "+String.Join(", ",candidates.ToArray())+".");
         }
 
         // Ordered routes: the tool's own folder, ARMA3_PATH, a server install

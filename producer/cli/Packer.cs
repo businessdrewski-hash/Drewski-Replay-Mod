@@ -9,11 +9,11 @@ namespace Bellum.Cli {
             string source=Path.GetFullPath(input);
             string target=Path.GetFullPath(destination);
             if (mode=="prepare" ? !Directory.Exists(source) : !File.Exists(source))
-                throw new CliException(Program.NotFound,"Not found: "+source);
+                throw new CliException(CliException.NotFound,"Not found: "+source);
             string executable=HostTools.Node(node);
             string script=HostTools.Scripts("mission-files.cjs");
             int exitCode=HostTools.Run(executable,new string[]{script,mode,source,target});
-            return exitCode==0 ? Program.Success : Program.Failure;
+            return exitCode==0 ? CliException.Success : CliException.Failure;
         }
     }
 }

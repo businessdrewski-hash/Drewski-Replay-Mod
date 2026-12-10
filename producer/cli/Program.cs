@@ -3,12 +3,8 @@ using System.Globalization;
 using System.Reflection;
 
 namespace Bellum.Cli {
-    internal sealed class CliException : Exception {
-        public readonly int Code;
-        public CliException(int code,string message) : base(message) { Code=code; }
-    }
     internal static class Program {
-        internal const int Success=0, Usage=2, NotFound=3, Failure=4;
+        internal const int Success=CliException.Success, Usage=CliException.Usage, NotFound=CliException.NotFound, Failure=CliException.Failure;
         const string UsageText =
 @"Usage: drewski-replay <verb> [options]
 

@@ -1,0 +1,8 @@
+<Project>
+  <!-- `dotnet test producer/cli/tests` builds and then runs the console cases.
+       Overriding VSTest here replaces the framework runner that would need a
+       NuGet test package, which this project must not add. -->
+  <Target Name="VSTest" DependsOnTargets="Build">
+    <Exec Command="dotnet &quot;$(TargetPath)&quot;" />
+  </Target>
+</Project>
