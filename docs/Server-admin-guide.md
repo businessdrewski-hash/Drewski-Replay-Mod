@@ -17,9 +17,58 @@
 
 1. **Get the host’s log.** An RPT is Arma’s log file. Choose the log from the server run that hosted the match. Its filename can be dated earlier than the mission if the server was already running. Keep the whole file, even if the mission ran twice.
    - **Dedicated server:** Look for the matching `arma3server*.rpt`. Check the host’s logs panel or the folder named by the server’s `-profiles` launch option. On a Windows server with the default location, check `%LOCALAPPDATA%\Arma 3` under the account that runs the server.
+   - **Linux dedicated server:** This server build writes the log to standard output. Capture it with a redirect. See [Linux server](#linux-server).
    - **Hosted from the in-game multiplayer menu:** On the PC that hosted, paste `%LOCALAPPDATA%\Arma 3` into File Explorer’s address bar and find the `Arma3*.rpt` for that session.
 2. **Convert the log.** If the converter runs on the host, open the RPT there. Otherwise, copy the whole RPT to the computer running the converter. In **Drewski Replay Tools.exe → Replay converter**, select that file, choose **Custom folder**, and pick an empty output folder. Click **Convert and export**. By default you get one **replay PBO per recorded round**. Check the report for incomplete rounds and keep the RPT until you’ve checked the replays.
 3. Click **Open export folder**. **Send the file ending in `.pbo`** to your clan and keep its full filename. The adjacent `.pbo.json` file is the conversion report. Tell members which operation mod preset to select, and include the preset for anyone who missed the match.
+
+## Linux server
+
+The recorder and the converter run on Linux. The converter is a .NET tool named `drewski-replay`, and it runs on Linux and Windows. The desktop app is not available on Linux.
+
+1. **Install the recorder.** Run PowerShell 7 from the source root. Point `-MissionPath` at the mission folder:
+   ```
+   pwsh -NoProfile -File recorder/Install-Recorder.ps1 -MissionPath /srv/arma/mpmissions/YourMission.Terrain
+   ```
+   The recorder files go into a `bellum` folder. The installer writes a backup beside the mission.
+2. **Start the server with logging.** Do not pass `-noLogs`. This server build writes `diag_log` lines to standard output, not to a `.rpt` file. Capture the output:
+   ```
+   ./arma3server_x64 -server -config=server.cfg -profiles=/srv/arma/profiles \
+       -autoInit > /srv/arma/logs/session.log 2>&1
+   ```
+   The log keeps the `BAR1|` lines and the `DRQA_DONE` line. `-autoInit` loads the first mission in `server.cfg` only when the config sets `persistent = 1`.
+3. **Convert the log.**
+   ```
+   ./drewski-replay convert --input /srv/arma/logs/session.log --out /srv/arma/replays \
+       --game "/path/to/Arma 3"
+   ```
+   The tool writes one replay PBO per round and a `.pbo.json` receipt beside it. Point `--game` at an Arma 3 **client** installation. A dedicated-server package is not sufficient: its animation archive is a different variant and the converter cannot read it. Set `ARMA3_PATH` in place of `--game` to reuse one path. Without either, the tool searches its own folder, a server install beside it and the Steam library folders.
+4. **Check the result.** `drewski-replay install-replay <pbo> <empty folder>` validates the PBO and copies it into the folder. The receipt reports the session, the terrain and the duration.
+
+A complete run takes about three minutes on a local server, and most of that is server startup.
+
+### Files a Linux server needs
+
+- **Lower-case mod folders.** The filesystem is case-sensitive. The name in `-mod=` must match the folder on disk exactly, for example `@cba_a3` and not `@CBA_A3`.
+- **Public keys.** Copy the mod's `.bikey` file from its `keys` folder into the server's `keys` folder. Keep the file name.
+- **The viewer mod.** Copy `@DrewskiReplayMod` into the server folder, or use the Steam Workshop copy, and add it to the server mod list.
+
+### Containers and Proton
+
+The converter is a self-contained binary. Any container with a writable temporary folder runs it. Mount the folders it needs:
+
+| Folder | Container path |
+| --- | --- |
+| Arma 3 client installation | `/arma` |
+| Server log | `/logs` |
+| Output folder | `/replays` |
+
+```
+docker run --rm -v "/path/to/Arma 3:/arma:ro" -v /srv/arma/logs:/logs:ro -v /srv/arma/replays:/replays \
+    <image with drewski-replay> convert --input /logs/session.log --out /replays --game /arma
+```
+
+Arma 3 under Proton keeps the game's Documents folder inside the Proton prefix. Replays go to `steamapps/compatdata/107410/pfx/drive_c/users/steamuser/Documents/Arma 3/Missions`. Proton playback is not verified.
 
 ## Watch a replay on your own PC
 

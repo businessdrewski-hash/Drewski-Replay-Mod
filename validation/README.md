@@ -7,6 +7,12 @@ Run commands from the source root. Use a disposable mission and destination fold
 | Desktop build | `.\Build.ps1` | Produces the Windows executable |
 | Recorder installation | `.\recorder\tests\Test-Install.ps1` | Preflight, repeat installation, local edits, backup handling and remote execution checks pass |
 | Recording and conversion | `node producer/tests/smoke.cjs` on a PC with Arma 3 and Node | Selects the requested round, preserves samples and gestures, verifies the PBO, and handles invalid or duplicate destinations |
+| Decode parity | `node producer/tests/decode.cjs --engine pwsh`, `--engine powershell`, or `--engine cli --binary <tool>` | One combined SHA-256 for every engine |
+| JSON contract | `node producer/tests/json.cjs` | 20 typed cases and 8 malformed or depth cases pass |
+| CLI parity | `node producer/tests/cli.cjs` | Equal hashes, exit codes 0, 2, 3 and 4, and the locator cases pass |
+| Game data folder | `node producer/tests/game-data.cjs` | Upper-case and lower-case `addons` folders resolve |
+| Packer parity | `node scripts/tests/mission-files.cjs` | The recorded PBO SHA-256 and member order match on both hosts |
+| Recorder installer on Linux | `pwsh -File recorder/tests/Test-Install-Linux.ps1` | Preview list, payload bytes, case-fold refusal and path checks pass |
 | Packaged application | `powershell.exe -STA -File validation/Desktop-Smoke.ps1 -ToolkitDirectory "<extracted app folder>" -Recording "<test RPT>"` | App buttons install, export and convert a mission, then install the replay and verify the server mod and key |
 | Retail capture | `recorder/tests/RecorderSmoke.VR`; then `node recorder/tests/check-capture.cjs "<RPT>" "<decoded.aar.gz>"` | Compare expected actor state, equipment, vehicle state and writer output against the decoded log |
 | Retail playback | `viewer/tests/prepare-observed-replay.cjs` and `viewer/tests/observe.sqf` | Stage a converted VR fixture in a new test mission. Inspect its RPT for completed playback checks and failures |

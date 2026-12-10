@@ -27,6 +27,8 @@ For camera controls and conversion options, see the [toolkit guide](docs/Using%2
 
 ## Working on the source
 
+The recorder, the converter and the packer run on Windows and Linux. The desktop app runs on Windows only. [Linux server setup](docs/Server-admin-guide.md#linux-server) covers the headless server and the command line.
+
 Start with the function map to find the owner of a menu, capture field, conversion step or playback behavior. Use the validation guide to run the matching check.
 
 | Directory | Responsibility |
