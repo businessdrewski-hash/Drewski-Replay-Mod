@@ -6,9 +6,12 @@ param(
     [switch]$RequireInstalled
 )
 $ErrorActionPreference = 'Stop'
+$windows = $PSVersionTable.PSEdition -eq 'Desktop' -or $env:OS -eq 'Windows_NT'
+$nameComparison = [StringComparison]::Ordinal
+if ($windows) { $nameComparison = [StringComparison]::OrdinalIgnoreCase }
 $selected = Get-Item -LiteralPath $MissionPath -Force
 if ($selected -is [IO.FileInfo]) {
-    if ($selected.Name -ine 'mission.sqm') { throw 'Choose the unpacked mission folder or its mission.sqm. Open a packed mission from its Eden source first.' }
+    if (![String]::Equals($selected.Name,'mission.sqm',$nameComparison)) { throw 'Choose the unpacked mission folder or its mission.sqm. Open a packed mission from its Eden source first.' }
     $selected = $selected.Directory
 }
 $root = $selected.FullName
@@ -20,13 +23,13 @@ if (!(Test-Path -LiteralPath $missionFile -PathType Leaf)) { throw 'This folder 
 function Assert-RegularPath([string]$Path, [string]$Boundary) {
     $pathName = [IO.Path]::GetFullPath($Path)
     $limit = [IO.Path]::GetFullPath($Boundary).TrimEnd('\','/')
-    if ($pathName -ine $limit -and !$pathName.StartsWith($limit + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw "Path leaves the selected directory: $Path" }
+    if (![String]::Equals($pathName,$limit,$nameComparison) -and !$pathName.StartsWith($limit + [IO.Path]::DirectorySeparatorChar, $nameComparison)) { throw "Path leaves the selected directory: $Path" }
     while ($true) {
         if (Test-Path -LiteralPath $pathName) {
             $part = Get-Item -LiteralPath $pathName -Force
             if ($part.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Use a regular mission directory. This path redirects elsewhere: $pathName" }
         }
-        if ($pathName -ieq $limit) { break }
+        if ([String]::Equals($pathName,$limit,$nameComparison)) { break }
         $pathName = [IO.Path]::GetDirectoryName($pathName)
     }
 }
@@ -34,8 +37,14 @@ function Get-Digest([byte[]]$Bytes) {
     $sha = [Security.Cryptography.SHA256]::Create()
     try { return [BitConverter]::ToString($sha.ComputeHash($Bytes)).Replace('-','').ToLowerInvariant() } finally { $sha.Dispose() }
 }
+# Arma paths keep a backslash on every host; disk paths use the host separator.
+function Resolve-MissionPath([string]$Boundary,[string]$Relative) {
+    $path = $Boundary
+    foreach ($part in ($Relative -split '[\\/]+')) { if ($part) { $path = Join-Path $path $part } }
+    return $path
+}
 function Add-Change([string]$Relative,[byte[]]$Bytes) {
-    $file = Join-Path $root $Relative
+    $file = Resolve-MissionPath $root $Relative
     Assert-RegularPath $file $root
     $original = $null
     if (Test-Path -LiteralPath $file) {
@@ -57,7 +66,7 @@ function Write-Atomic([string]$File,[byte[]]$Bytes) {
 }
 
 Assert-RegularPath $missionFile $root
-$backupBase = Join-Path $selected.Parent.FullName ('.drewski-replay-backups\' + $selected.Name)
+$backupBase = Join-Path (Join-Path $selected.Parent.FullName '.drewski-replay-backups') $selected.Name
 Assert-RegularPath $backupBase $selected.Parent.FullName
 $lock = $null
 $pending = [Collections.Generic.List[object]]::new()
@@ -74,9 +83,9 @@ try {
     $payload = Join-Path $PSScriptRoot 'payload'
     foreach ($entry in $known.PSObject.Properties) {
         $relative = 'bellum\' + $entry.Name
-        $file = Join-Path $root $relative
+        $file = Resolve-MissionPath $root $relative
         Assert-RegularPath $file $root
-        $bytes = [IO.File]::ReadAllBytes((Join-Path $payload $relative))
+        $bytes = [IO.File]::ReadAllBytes((Resolve-MissionPath $payload $relative))
         if ([IO.File]::Exists($file)) {
             $digest = Get-Digest ([IO.File]::ReadAllBytes($file))
             if ($digest -ne (Get-Digest $bytes) -and $digest -notin $entry.Value) { throw "The mission has a customized $relative. Back up and reconcile that recorder file before installation." }
@@ -109,7 +118,7 @@ try {
     [void][IO.Directory]::CreateDirectory($backup)
     $manifest = foreach ($change in $pending) {
         if ($null -ne $change.Original) {
-            $saved = Join-Path $backup $change.Relative
+            $saved = Resolve-MissionPath $backup $change.Relative
             [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($saved))
             [IO.File]::WriteAllBytes($saved,$change.Original)
         }

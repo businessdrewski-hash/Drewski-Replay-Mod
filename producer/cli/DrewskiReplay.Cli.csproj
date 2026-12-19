@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>drewski-replay</AssemblyName>
+    <RootNamespace>Bellum.Cli</RootNamespace>
+    <!-- The shared producer/rpt sources also compile under Add-Type on .NET
+         Framework, so the whole project stays at C# 5 syntax. -->
+    <LangVersion>5</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <Version>3.7.1</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- One copy of the decoder and exporter: the shared sources are linked, not copied. -->
+    <Compile Include="..\rpt\*.cs" Link="rpt\%(Filename)%(Extension)" />
+    <Compile Include="*.cs" />
+  </ItemGroup>
+
+</Project>

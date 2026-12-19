@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>DrewskiReplay.LocatorTests</AssemblyName>
+    <RootNamespace>Bellum.Cli.Tests</RootNamespace>
+    <!-- The game locator must keep compiling at C# 5 beside the CLI sources. -->
+    <LangVersion>5</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- No NuGet test framework: the plan forbids a package, so the cases run
+         as a console program driven by the VSTest target in the folder's
+         Directory.Build.targets. -->
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\CliException.cs" Link="CliException.cs" />
+    <Compile Include="..\GameLocator.cs" Link="GameLocator.cs" />
+    <Compile Include="*.cs" />
+  </ItemGroup>
+
+</Project>

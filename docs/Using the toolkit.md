@@ -25,6 +25,33 @@ Choose **Singleplayer**, **Multiplayer**, or **Custom folder**, then **Convert a
 
 Keep the source log. The conversion report identifies missing packets and incomplete rounds. If an output file already exists, use a new folder. The exporter checks the replay against its 300 MiB per-mission budget.
 
+## Command line
+
+The .NET tool `drewski-replay` runs the same conversion as the app. It runs on Windows and Linux. `producer\Convert-Replay.ps1` is a wrapper that passes its parameters to the tool.
+
+| Task | Command | Equivalent |
+| --- | --- | --- |
+| Decode a log | `drewski-replay decode --input <log> --output <folder> [--session <n>] [--recover]` | None. The app converts in one step. |
+| Convert a log | `drewski-replay convert --input <log> --out <folder> [--game <path>] [--session <n>] [--recover] [--bank <folder>]` | `producer\Convert-Replay.ps1 -InputPath <log> -OutputDirectory <folder>`, or **Replay converter** in the app |
+| Pack a mission | `drewski-replay prepare <mission folder> <destination>` | **Install and export PBO** in **Mission recorder**, or `node scripts\mission-files.cjs prepare <mission> <destination>` |
+| Install a replay | `drewski-replay install-replay <replay pbo> <destination>` | **Install replay** in **Viewer setup**, or `node scripts\mission-files.cjs install <pbo> <destination>` |
+
+- The input file ends in `.rpt`, `.rpt.gz`, `.aar.gz`, `.brl` or `.pbo`.
+- `--game <path>` selects the Arma 3 installation for the animation files. `ARMA3_PATH` sets the same path once. Point it at a client installation: a dedicated-server package holds a different animation archive, and the converter cannot read it.
+- `--node <path>` selects the Node.js runtime. `convert`, `prepare` and `install-replay` need Node.js 22 or later.
+- `--session <n>` converts one round. Without it, every round is converted.
+- `--recover` keeps damaged rows.
+- A `.brl` input needs `BellumArchive.exe` in `producer\rpt`. That reader runs on Windows only. On Linux, convert the server log instead.
+- Exit codes: `0` success, `2` usage, `3` a missing input, game or Node.js, `4` a failed conversion.
+
+If the tool is missing, publish it:
+
+```
+pwsh -NoProfile -File scripts/publish-cli.ps1 -Runtime linux-x64
+```
+
+Use `-Runtime win-x64` for Windows, or `-Runtime all` for both. The output is `producer/cli/bin/<rid>/`.
+
 ## Watch or share
 
 For Workshop installation, [subscribe to Drewski Replay Mod](https://steamcommunity.com/sharedfiles/filedetails/?id=3850818884) and enable it in Arma 3 Launcher. You can include it in your regular mod preset. For local installation, open **Viewer setup → Open mod location**. In Arma 3 Launcher, use **Mods → Local mod** to enable `viewer\@DrewskiReplayMod`. Load the original terrain and content preset. Use **Install replay** for the finished PBO and open **Singleplayer → Scenarios**. To share, send the PBO and identify the required mod preset. Keep the PBO filename and terrain suffix.
