@@ -13,7 +13,7 @@ Drewski Replay Mod lets you revisit an Arma 3 operation from another player's pe
 
 ### Record a mission and share it
 
-1. Download **Drewski Replay Tools**. In Windows File Explorer, right-click the ZIP, choose **Extract All**, then open **Drewski Replay Tools.exe** inside the extracted folder. [Download Drewski Replay Tools for Windows](https://github.com/businessdrewski-hash/Drewski-Replay-Mod/releases/latest/download/Drewski-Replay-Tools-Windows-x64.zip)
+1. Download **Drewski Replay Tools**. In Windows File Explorer, right-click the ZIP, choose **Extract All**, then open **Drewski Replay Tools.exe** inside the extracted folder. [Download Drewski Replay Tools for Windows](https://github.com/businessdrewski-hash/Drewski-Replay-Mod/releases/latest/download/Drewski-Replay-Tools-Windows-x64.zip). Alternatively, [download the Windows installer](https://github.com/businessdrewski-hash/Drewski-Replay-Mod/releases/latest/download/Drewski-Replay-Tools-Setup.exe).
 2. Before the operation, select **Mission recorder** in the app. Choose the `mission.sqm` file inside your editable Arma 3 mission folder, pick an output folder, and click **Install and export PBO**. Run the resulting `.pbo` mission on your server to record the match.
 3. After the operation, select **Replay converter** in the same app. Choose the Arma 3 log file (`.rpt`) from the computer that hosted the match, select an output folder, and click **Convert and export**. Send your group the new replay file ending in `.pbo`. [Server admin guide with mission and log locations](docs/Server-admin-guide.md)
 

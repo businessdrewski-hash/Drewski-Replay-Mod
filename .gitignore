@@ -1,5 +1,7 @@
 /runtime/
+/.build/
 /Drewski Replay Tools.exe
+*.dll
 /app-*.exe*
 /producer/rpt/BellumArchive.exe
 # Review the signed mod and derivatives before distributing a public binary release.

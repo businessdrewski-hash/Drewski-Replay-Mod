@@ -5,11 +5,13 @@ $root=(Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
 $zipPath=[IO.Path]::GetFullPath($DestinationZip)
 if ([IO.File]::Exists($zipPath)) { throw 'Choose a new filename for the package.' }
 if ($zipPath.StartsWith($root+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Put the ZIP outside the source checkout.' }
+. (Join-Path $PSScriptRoot 'Package-ReleaseInstaller.ps1') -FunctionsOnly
+Assert-InstallerRootLayoutSupport $root
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
 # Only ship the runtime folders, manuals and their explicitly recognized file types.
 # QA runs, local settings and source-control metadata have no place in a release archive.
 $files=[Collections.Generic.List[string]]::new()
-foreach ($relative in 'Drewski Replay Tools.exe','Start here.txt','LICENSE.md','docs/Using the toolkit.md','docs/Server-admin-guide.md','docs/Third-party notices.md','runtime/node.exe','runtime/NODE-LICENSE.txt','scripts/mission-files.cjs','scripts/Install-Viewer.ps1','scripts/viewer-hashes.json') {
+foreach ($relative in 'Drewski Replay Tools.exe','Velopack.dll','Newtonsoft.Json.dll','Start here.txt','LICENSE.md','docs/Using the toolkit.md','docs/Server-admin-guide.md','docs/Third-party notices.md','docs/Velopack-LICENSE.txt','runtime/node.exe','runtime/NODE-LICENSE.txt','scripts/mission-files.cjs','scripts/Install-Viewer.ps1','scripts/viewer-hashes.json') {
     $file=Join-Path $root $relative
     if (!([IO.File]::Exists($file))) {throw "Required distribution file is missing: $relative"}
     $files.Add($file)

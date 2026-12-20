@@ -43,3 +43,13 @@ The in-game menus are embedded in each exported mission. Convert a new replay to
 4. Run the [validation checks](../validation/README.md). Create a Windows ZIP with `.\scripts\Package-Windows.ps1 -DestinationZip <new-zip-outside-checkout>`. The packager verifies every archived file against its staged source.
 
 The Windows ZIP places the executable and start guide at its root. **viewer** contains the launcher mod, **docs** contains user instructions and notices, and **Support** holds the producer, recorder, scripts and Node runtime. The source tree keeps these components at the root for editing.
+
+## Installer releases and updates
+
+Build and upload `Drewski-Replay-Tools-Windows-x64.zip` as before, then publish the release with a SemVer tag such as `v1.2.3`. The **Package Windows installer** action automatically packages that ZIP; it does not rebuild the app or change the release's publication status. The action installs its own .NET 10 SDK and restores the pinned Velopack CLI, so no additional local tools or build commands are needed.
+
+The action adds `Drewski-Replay-Tools-Setup.exe`, the full update package, a delta package when a compatible earlier release exists, and `releases.win.json` to the same release. It replaces the existing ZIP with an updater-enabled portable copy, retaining the download filename and toolkit folders beside the launcher. Keep its `Update.exe`, `.portable`, and `current` contents intact, and retain the `.nupkg` files and feed as release assets for updates.
+
+For a draft release or a ZIP uploaded after publication, use **Actions -> Package Windows installer -> Run workflow** and enter the release tag. Rerunning a complete release is a no-op; conflicting partial uploads fail without overwriting installer or update assets.
+
+`app/AppUpdates.cs` checks published stable releases and provides download/restart actions for installed and portable copies. Updates are not applied automatically, and restart is blocked during active toolkit jobs. Installers are unsigned unless signing credentials are supplied separately.
